@@ -1,0 +1,10 @@
+langchain-community
+langchain-text-splitters
+langchain-core
+sentence-transformers
+qdrant-client
+torch
+pymupdf
+docx2txt
+unstructured
+markdown
