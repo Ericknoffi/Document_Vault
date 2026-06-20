@@ -1,93 +1,163 @@
-# RAG Knowledge Base
+# RAG Knowledge Base & Semantic Search Console
 
-A modular Retrieval-Augmented Generation (RAG) system built with Python, LangChain, SentenceTransformers, and Qdrant. This system processes document files (like PDFs, TXT, Markdown, CSV, Word docs), chunks them, generates embeddings, stores them in a Qdrant vector database, and retrieves relevant context for user queries.
+A premium, modular Retrieval-Augmented Generation (RAG) system and Web Console built with **Python 3.11**, **FastAPI**, **LangChain**, **SentenceTransformers (BGE-large)**, and **Qdrant**.
 
-## Project Structure
+This system handles complete document processing pipelines—including multi-format file parsing, custom text cleaning, text chunking, semantic embedding generation (with hardware-accelerated **GPU/CUDA** support), and high-performance vector retrieval. It exposes a fully-featured REST API and serves a sleek, glassmorphic Web Console.
+
+![RAG Console Interface](ui/screen.png)
+
+---
+
+## 🚀 Key Features
+
+*   🖥️ **Interactive Web Console**: A sleek, dark-mode dashboard (built with HTML, JS, and custom CSS) to visualize indexed chunks, configure parameters dynamically, and search your documents in real-time.
+*   ⚡ **GPU-Accelerated Embeddings**: Automatic hardware detection utilizing **PyTorch CUDA** to generate embeddings locally on your GPU (e.g., RTX 2050) using the state-of-the-art `BAAI/bge-large-en-v1.5` model.
+*   📄 **Multi-Format Ingestion**: Supports `.pdf` (via PyMuPDF), `.txt` (UTF-8), `.csv`, `.md` (Markdown), `.html` (with a custom tags-stripper), and `.docx` (via Docx2txt) document loading out of the box.
+*   🗄️ **Dual-Mode Qdrant Integration**: Integrates directly with a Qdrant Docker instance (`localhost:6333`) and automatically falls back to local disk-based persistence (`./local_qdrant`) if Docker is not active.
+*   🎛️ **Dynamic Search Tuning**: Adjust semantic similarity thresholds and chunk limit ($k$) in real-time via web sliders to find the perfect recall/precision balance for structured metadata and natural prose.
+
+---
+
+## 📂 Architecture & Project Structure
 
 ```text
 rag_db/
-├── data/                   # Input documents directory (place your PDFs, TXT, etc. here)
+├── data/                   # Input document folder (upload files here or drop them in the UI)
+├── local_qdrant/           # Local disk database persistence (fallback if Docker isn't running)
 ├── src/
-│   ├── config.py           # Configuration variables (chunk size, model name, collection name, etc.)
-│   ├── loaders.py          # Document loading & cleaning utilities (supports multiple extensions)
-│   ├── chunking.py         # Text chunking logic using RecursiveCharacterTextSplitter
-│   ├── embeddings.py       # Embedding generation (CPU-based using SentenceTransformers)
-│   ├── vectorstore.py      # Qdrant vector store management (indexing & querying)
-│   └── retriever.py        # Semantic search, query prefix formatting, and context building
-├── docker-compose.yml      # Service configuration for running Qdrant database locally via Docker
-├── main.py                 # Application entry point
-├── requirements.txt        # Python package dependencies
-└── README.md               # Project documentation
+│   ├── config.py           # Core variables (chunk sizes, overlap, model IDs, vector dimensions)
+│   ├── loaders.py          # Multi-format loaders registry and custom text-cleaning algorithms
+│   ├── chunking.py         # RecursiveCharacterTextSplitter chunking implementation
+│   ├── embeddings.py       # Embedding factory with device auto-routing (CPU / GPU CUDA)
+│   ├── vectorstore.py      # Qdrant Client connection manager,upsert, and search pipelines
+│   └── retriever.py        # Query prefix injector, semantic search, and context formatting
+├── ui/                     # Web Dashboard Console source assets
+│   ├── index.html          # Web dashboard layout structure
+│   ├── index.css           # Custom dark glassmorphic styling system
+│   ├── index.js            # Reactive frontend state and API connection logic
+│   └── DESIGN.md           # UI Design token system and typography references
+├── docker-compose.yml      # Service configuration for running Qdrant in Docker
+├── main.py                 # Pipeline test CLI script
+├── server.py               # FastAPI application backend and static web router
+├── requirements.txt        # Backend dependencies manifest
+└── README.md               # Extensive project documentation
 ```
-
-## Features
-
-- **Multi-Format Loader**: Supports loading and cleaning `.pdf`, `.txt`, `.csv`, `.md`, `.html`, and `.docx` files.
-- **Hierarchical Text Splitting**: Uses LangChain's `RecursiveCharacterTextSplitter` to optimize chunk sizes and overlaps.
-- **Local CPU-Based Embeddings**: Generates state-of-the-art embeddings using the `BAAI/bge-large-en-v1.5` model configured to run on CPU.
-- **Vector Storage**: Integrates with Qdrant for fast semantic searching.
-- **Optimized Retrieval**: Uses BGE-recommended query instructions (`Represent this sentence for searching relevant passages: `) and a similarity score thresholding filter (`MIN_SCORE = 0.5`) to fetch high-quality context.
 
 ---
 
-## Setup Instructions
+## 🛠️ Installation & Environment Setup
 
-### 1. Install Dependencies
-Make sure you have a Python virtual environment set up and activated:
+This project requires **Python 3.11** to ensure full compatibility with GPU-enabled PyTorch wheels on Windows/macOS/Linux.
+
+### 1. Create a Python 3.11 Virtual Environment
+Ensure Python 3.11 is used. If you have the Python Launcher (`py`) installed:
+```powershell
+# Create the virtual environment in the project directory
+py -3.11 -m venv .venv
+
+# Activate the virtual environment
+# Windows (PowerShell):
+.\.venv\Scripts\Activate.ps1
+# Windows (CMD):
+.\.venv\Scripts\activate.bat
+# Linux/macOS:
+source .venv/bin/activate
+```
+
+### 2. Install PyTorch with GPU (CUDA) Support
+To support high-performance local embedding generation, install the CUDA-enabled version of PyTorch:
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cu121
+```
+
+### 3. Install Project Dependencies
+Install the rest of the required RAG engine dependencies:
 ```bash
 pip install -r requirements.txt
 ```
+*(Includes `fastapi`, `uvicorn`, `python-multipart`, `langchain-community`, `sentence-transformers`, `qdrant-client`, `pymupdf`, `docx2txt`, `unstructured`, and `markdown`.)*
 
-### 2. Run Qdrant Vector Database
-You can run Qdrant using the provided `docker-compose.yml` file. 
+---
 
-1. Ensure **Docker Desktop** is running.
-2. Start the container in detached mode:
-   ```bash
-   docker compose up -d
-   ```
+## 🏎️ Running the Application
 
-> [!TIP]
-> **In-Memory Fallback Option:** If you do not have Docker installed, you can run Qdrant entirely in-memory without starting a server. To do this, change the client initialization inside `src/vectorstore.py` to:
-> ```python
-> self.client = QdrantClient(":memory:")
-> ```
+### Step 1: Run the Qdrant Vector Database
+You have two choices for running the vector database:
 
-### 3. Place Your Documents
-Put your documents (e.g., PDFs, text files, Markdown files) directly into the `data/` directory.
-
-### 4. Run the Pipeline
-Execute the main entry point to run document processing, indexing, and context retrieval:
+#### Option A: Docker (Recommended)
+Make sure **Docker Desktop** is running, then run the database container:
 ```bash
-python main.py
+docker compose up -d
 ```
+The Qdrant dashboard will be accessible locally at `http://localhost:6333/dashboard`.
+
+#### Option B: Local Disk Fallback (Automatic)
+If Docker is not installed or running, **no action is required**. The application will automatically detect that Qdrant is unavailable on port 6333 and fall back to saving vectors locally on disk inside the `./local_qdrant` directory.
 
 ---
 
-## How to Change the Query
-To search for different topics in your documents, open **`main.py`** and modify the query string passed to `retriever.retrieve()`:
-```python
-# Open main.py and edit line 37:
-docs = retriever.retrieve(
-    "your search query goes here"  # <-- Change this text to whatever you want to search
-)
+### Step 2: Start the Web Server
+Launch the FastAPI backend:
+```bash
+python server.py
 ```
+This runs the web server at `http://localhost:8000`.
 
 ---
 
-## Customizing Configuration
-You can customize the settings of the RAG pipeline inside `src/config.py`:
-- `COLLECTION_NAME`: The name of the Qdrant collection.
-- `CHUNK_SIZE`: Number of characters per text chunk.
-- `CHUNK_OVERLAP`: Overlap between adjacent chunks.
-- `EMBEDDING_MODEL`: Hugging Face model ID for embeddings (defaults to `BAAI/bge-large-en-v1.5`).
-- `VECTOR_SIZE`: Dimensionality of the model's embedding vectors (default is `1024` for `bge-large`).
+### Step 3: Access the Console
+Open your web browser and navigate to:
+```text
+http://localhost:8000
+```
+From here you can:
+*   View your server specifications and active hardware device (**CUDA** or **CPU**).
+*   Drag and drop files to immediately ingest and index them.
+*   Enable/disable specific documents for target queries.
+*   Tune the **Similarity Threshold** and **Retrieve Chunks (K)** parameters.
+*   Inspect retrieved document passages and copy the prompt-ready compiled context.
 
 ---
 
-## License
+## 📡 API Reference Endpoints
 
-This project is licensed under the **"Works on My Machine" (WOMM) License**. 
+The backend server exposes the following REST API endpoints:
 
-If this code fails to run, runs out of memory, or starts speaking in binary, please remember: *it worked on my machine*. Use at your own risk of caffeine consumption.
+| Method | Endpoint | Description | Payload Schema |
+| :--- | :--- | :--- | :--- |
+| **GET** | `/api/status` | Returns Qdrant connection status, chunk count, index files, and active hardware specs. | *None* |
+| **GET** | `/api/documents` | Returns a list of files inside the `data/` directory, including file size, type, and database indexing status. | *None* |
+| **POST** | `/api/upload` | Ingests a new document file, saves it to the `data/` directory, and indexes it in the background. | `multipart/form-data` |
+| **POST** | `/api/index-local` | Scans the local `data/` folder and indexes any files that are not already present in the Qdrant database. | *None* |
+| **POST** | `/api/delete` | Permanently deletes a file from the server's disk and removes all its associated vectors from Qdrant. | `{"filename": "doc.pdf"}` |
+| **POST** | `/api/query` | Queries the retriever and constructs the prompt context. | `{"query": "string", "k": 5, "score_threshold": 0.40, "selected_files": ["doc.pdf"]}` |
 
+---
+
+## 🎚️ RAG Tuning: Similarity & Chunk Mechanics
+
+To get the most out of this engine, it is helpful to understand how embeddings and parameters work behind the scenes:
+
+### 1. BGE-Large Instruction Prefix
+The search model (`BAAI/bge-large-en-v1.5`) is a bi-encoder that uses different embeddings depending on whether a text is a document chunk or a search query. 
+To ensure optimal similarity scoring, a query instruction prefix is automatically prepended to every search query in the backend retriever:
+`"Represent this sentence for searching relevant passages: "`
+
+### 2. The Similarity Threshold Slider
+The cosine similarity score represents the angle between the query vector and the document vectors:
+*   **0.50+**: Denotes a strong, direct semantic match (often when query words map directly to descriptive text sentences).
+*   **0.40 - 0.49**: Denotes a moderate semantic match. This range is common for highly concise information, numbers, or structured listings (such as a name, phone number, and email address in a resume).
+*   **Default Set to 0.40**: The threshold defaults to `0.40` to ensure structured metadata is not hidden, while still filtering out completely irrelevant noise.
+
+### 3. Vector Dilution (Chunking Strategy)
+If you search for something like `"contact details"` and get irrelevant passages, it is usually due to **vector dilution**:
+*   If a chunk is too long (e.g., `1000` characters containing contact details + professional summaries + education), the resulting vector represents all of these topics together. The specific meaning of "contact details" is diluted.
+*   **Tuning Tip**: In `src/config.py`, you can lower `CHUNK_SIZE` (e.g., to `300` or `500`) and clear/re-index your files. Smaller chunks ensure that single-topic blocks (like contact lists) remain isolated, resulting in significantly higher matching scores.
+
+---
+
+## 📜 License
+
+This project is licensed under the **"Works on My Machine" (WOMM) License**.
+
+If this code fails to run, runs out of memory, or starts speaking in binary, please remember: *it worked on my machine*. Use at your own risk of caffeine consumption. ☕

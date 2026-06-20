@@ -3,7 +3,8 @@ from langchain_core.documents import Document
 from qdrant_client.models import (
     Filter,
     FieldCondition,
-    MatchValue
+    MatchValue,
+    MatchAny
 )
 
 from .embeddings import get_embedding_model
@@ -21,7 +22,7 @@ class Retriever:
         self.embedding_model = (
             get_embedding_model()
         )
-    def retrieve(self,query:str,k:int = 5,source_file:str=None,document_id:str = None):
+    def retrieve(self, query: str, k: int = 5, source_file: str = None, document_id: str = None, score_threshold: float = 0.5, selected_files: list = None):
 
         try:
             logger.info(
@@ -44,6 +45,16 @@ class Retriever:
                         key="source_file",
                         match=MatchValue(
                             value=source_file
+                        )
+                    )
+                )
+            
+            if selected_files:
+                conditions.append(
+                    FieldCondition(
+                        key="source_file",
+                        match=MatchAny(
+                            any=selected_files
                         )
                     )
                 )
@@ -74,9 +85,7 @@ class Retriever:
 
             for result in results:
 
-                MIN_SCORE = 0.5
-
-                if result.score < MIN_SCORE:
+                if result.score < score_threshold:
                     continue
 
                 payload = result.payload

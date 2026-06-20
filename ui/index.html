@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Base Console - RAG Engine</title>
+    <!-- Fonts from Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/ui/index.css">
+</head>
+<body>
+    <div class="grid-container">
+        <!-- Sidebar Panel -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1 class="header-title">KNOWLEDGE BASE CONSOLE</h1>
+                <div class="status-container">
+                    <span class="pulsing-dot"></span>
+                    <span id="db-status-text" class="status-text">CONNECTING...</span>
+                </div>
+            </div>
+
+            <!-- Parameters Configuration -->
+            <section class="config-section">
+                <h2 class="section-label">ENGINE PARAMETERS</h2>
+                
+                <div class="parameter-control">
+                    <div class="parameter-labels">
+                        <label for="threshold-slider">SIMILARITY THRESHOLD</label>
+                        <span id="threshold-val" class="parameter-value">0.40</span>
+                    </div>
+                    <input type="range" id="threshold-slider" min="0.0" max="1.0" step="0.05" value="0.40">
+                </div>
+
+                <div class="parameter-control">
+                    <div class="parameter-labels">
+                        <label for="limit-slider">RETRIEVE CHUNKS (K)</label>
+                        <span id="limit-val" class="parameter-value">5</span>
+                    </div>
+                    <input type="range" id="limit-slider" min="1" max="20" step="1" value="5">
+                </div>
+            </section>
+
+            <!-- Document List Checklist -->
+            <section class="docs-section">
+                <div class="docs-section-header">
+                    <h2 class="section-label">INDEXED DOCUMENTS</h2>
+                    <button id="index-local-btn" class="btn-secondary btn-xs" title="Index new files in the local 'data/' directory">INDEX DATA DIR</button>
+                </div>
+                <div id="file-list-container" class="file-list">
+                    <div class="loading-state">FETCHING INGESTED FILES...</div>
+                </div>
+            </section>
+
+            <!-- Drag & Drop Upload Zone -->
+            <section class="upload-section">
+                <div id="upload-zone" class="upload-zone">
+                    <svg class="upload-icon" viewBox="0 0 24 24" width="24" height="24">
+                        <path d="M19 13v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6H3v6a4 4 0 0 0 4 4h10a4 4 0 0 0 4-4v-6h-2zm-6-2.828l3.243 3.242 1.414-1.414L12 6.343l-5.657 5.657 1.414 1.414L11 10.172V16h2V10.172z" fill="currentColor"/>
+                    </svg>
+                    <span class="upload-label">DRAG & DROP OR CLICK TO INGEST</span>
+                    <input type="file" id="file-input" style="display: none;" accept=".pdf,.txt,.csv,.md,.html,.docx">
+                </div>
+                <div id="upload-status" class="upload-status"></div>
+            </section>
+            
+            <!-- Connection Status -->
+            <div class="sidebar-footer">
+                <span class="label-xs">STORAGE MODE:</span>
+                <span id="storage-mode-text" class="data-sm font-monospace text-silver">-</span>
+            </div>
+        </aside>
+
+        <!-- Main Panel -->
+        <main class="main-panel">
+            <!-- Top stats row -->
+            <header class="main-header">
+                <div class="header-stat">
+                    <span class="label-xs">TOTAL INDEXED CHUNKS</span>
+                    <span id="total-chunks-badge" class="data-lg font-monospace text-white">0</span>
+                </div>
+                <div class="header-stat">
+                    <span class="label-xs">ACTIVE SELECTION</span>
+                    <span id="active-selection-badge" class="data-lg font-monospace text-white">ALL FILES</span>
+                </div>
+            </header>
+
+            <!-- Search Area -->
+            <section class="search-section">
+                <div class="search-bar-container">
+                    <input type="text" id="query-input" placeholder="ENTER SEARCH QUERY FOR SEMANTIC MATCHING..." autocomplete="off">
+                    <button id="search-btn" class="btn-primary">
+                        <span class="btn-text">EXECUTE QUERY</span>
+                        <svg class="chevron-icon" viewBox="0 0 24 24" width="16" height="16">
+                            <polyline points="9 18 15 12 9 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                </div>
+                <div id="search-progress" class="search-progress-bar">
+                    <div class="progress-fill"></div>
+                </div>
+            </section>
+
+            <!-- Results Section -->
+            <section class="results-section">
+                <!-- Search feedback / Info -->
+                <div id="results-meta" class="results-meta-header" style="display: none;">
+                    <span id="results-count" class="data-sm text-silver font-monospace">FOUND 0 MATCHING PASSAGES</span>
+                    <button id="view-context-btn" class="btn-ghost btn-xs">SHOW FULL COMPILED CONTEXT</button>
+                </div>
+
+                <!-- Results Output list -->
+                <div id="results-container" class="results-container">
+                    <div class="empty-state">
+                        <div class="terminal-prompt">RAG_ENGINE_V1.5 // COMPUTE_DIAGNOSTICS</div>
+                        <p class="empty-state-desc">Console is idle. Submit a query to retrieve highly-relevant context chunks from the indexed documents.</p>
+                        <div class="hardware-specs-box">
+                            <span class="label-xs text-silver">COMPUTE HARDWARE RESOURCES:</span>
+                            <div class="specs-grid">
+                                <div class="spec-item">
+                                    <span class="spec-label">ACTIVE DEVICE</span>
+                                    <span id="spec-device" class="spec-value text-accent">-</span>
+                                </div>
+                                <div class="spec-item">
+                                    <span class="spec-label">CPU PROCESSOR</span>
+                                    <span id="spec-cpu" class="spec-value">-</span>
+                                </div>
+                                <div class="spec-item">
+                                    <span class="spec-label">CPU CORES</span>
+                                    <span id="spec-cores" class="spec-value">-</span>
+                                </div>
+                                <div class="spec-item">
+                                    <span class="spec-label">GPU MODEL</span>
+                                    <span id="spec-gpu" class="spec-value">-</span>
+                                </div>
+                                <div class="spec-item">
+                                    <span class="spec-label">GPU VRAM</span>
+                                    <span id="spec-vram" class="spec-value">-</span>
+                                </div>
+                                <div class="spec-item">
+                                    <span class="spec-label">TORCH VERSION</span>
+                                    <span id="spec-torch" class="spec-value">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Full Context Overlay Modal -->
+    <div id="context-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="headline-md text-white font-outfit">COMPILED PROMPT CONTEXT</h3>
+                <button id="close-modal-btn" class="btn-ghost" title="Close">
+                    <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p class="body-sm text-silver mb-md">This context is constructed using the retrieved document passages and is ready to be sent to a downstream Large Language Model (LLM):</p>
+                <textarea id="context-textarea" readonly class="context-textarea font-monospace"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button id="copy-context-btn" class="btn-primary">COPY TO CLIPBOARD</button>
+                <button id="close-modal-btn-2" class="btn-secondary">CLOSE</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/ui/index.js"></script>
+</body>
+</html>

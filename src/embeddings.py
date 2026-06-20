@@ -1,4 +1,5 @@
 from functools import lru_cache
+import torch
 from sentence_transformers import SentenceTransformer
 
 from .config import (
@@ -8,14 +9,14 @@ from .config import (
 
 @lru_cache(maxsize=1)
 def get_embedding_model():
-
+    device = "cuda" if torch.cuda.is_available() else "cpu"
     logger.info(
-        f"Loading {EMBEDDING_MODEL}"
+        f"Loading {EMBEDDING_MODEL} on active device: {device.upper()}"
     )
 
     return SentenceTransformer(
         EMBEDDING_MODEL,
-        device="cpu"
+        device=device
     )
 
 
